@@ -66,7 +66,9 @@ func ParseSequence(tokens []string) ([]Step, error) {
 		count := 1
 		if i := strings.LastIndex(low, "x"); i > 0 {
 			if n, err := strconv.Atoi(low[i+1:]); err == nil && n > 0 && n <= 100 {
-				if _, isKey := keyCodes[low]; !isKey {
+				// "0x63" is a raw code, not the key "0" 63 times: only split off a
+				// repeat when the whole token is not a key by itself.
+				if _, err := keyCode(low); err != nil {
 					low, count = low[:i], n
 				}
 			}
@@ -99,7 +101,8 @@ func keyCode(name string) (byte, error) {
 	if c, ok := keyCodes[name]; ok {
 		return c, nil
 	}
-	if strings.HasPrefix(name, "0x") {
+	// A raw code is exactly two hex digits (0x63). "0x3" stays the key "0" three times.
+	if strings.HasPrefix(name, "0x") && len(name) == 4 {
 		if n, err := strconv.ParseUint(name[2:], 16, 8); err == nil {
 			return byte(n), nil
 		}

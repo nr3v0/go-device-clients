@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/nr3v0/go-device-clients/tlspin"
 	"io"
 	"net/http"
 	"strconv"
@@ -88,6 +89,19 @@ func New(url, apiKey, site string, verifyTLS bool) (*Client, error) {
 			Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: !verifyTLS}},
 		},
 	}, nil
+}
+
+// PinTLS switches the client to trust on first use: the key the server presents is recorded
+// in dir at the first connection and required from then on (see package tlspin). It replaces
+// the verifyTLS choice made in New. It does nothing for an address that is not https.
+func (c *Client) PinTLS(dir string) {
+	hp := tlspin.HostPort(c.base)
+	if hp == "" {
+		return
+	}
+	if t, ok := c.http.Transport.(*http.Transport); ok {
+		t.TLSClientConfig = tlspin.Config(dir, hp)
+	}
 }
 
 // num accepts the controller's habit of sending numbers as strings.
