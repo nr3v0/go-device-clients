@@ -6,6 +6,7 @@ shares one copy of the protocol code.
 | Package | Device | What it does |
 |---|---|---|
 | `unifi` | UniFi Network controller | Reads PDU outlet state and power draw, switches outlet relays, reads PoE port state. API key login. |
+| `tlspin` | any HTTPS device | Trust on first use for self-signed certificates: records a host's public-key hash in a file at first contact and refuses another key later. Same file format as curl's `--pinnedpubkey`. `PinTLS(dir)` on the `unifi` and `jetkvm` clients turns it on. |
 | `jetkvm` | JetKVM | Power state and watts from `/metrics`; everything else (DC power, virtual media, key presses) over the JSON-RPC data channel the web UI uses. |
 
 Used by [fakefish-ipmi](https://github.com/nr3v0/fakefish-ipmi) (`unifi-pdu`),
