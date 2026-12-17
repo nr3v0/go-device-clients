@@ -223,8 +223,11 @@ func (c *Client) login(ctx context.Context) (*http.Cookie, error) {
 	default:
 		return nil, fmt.Errorf("login: %s", resp.Status)
 	}
+	// Over HTTPS, firmware 0.5.12 names the cookie "__Secure-authToken"; over
+	// HTTP, and on older firmware, it is "authToken". The cookie is sent back
+	// under the name it was given, and only to this device (c.base).
 	for _, ck := range resp.Cookies() {
-		if ck.Name == "authToken" {
+		if ck.Name == "authToken" || ck.Name == "__Secure-authToken" {
 			return ck, nil
 		}
 	}
