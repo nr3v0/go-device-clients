@@ -84,3 +84,43 @@ func TestParseMetricsAndBuild(t *testing.T) {
 		t.Errorf("build = %v", build)
 	}
 }
+
+// Firmware 0.5.12 over HTTPS sets "__Secure-authToken" instead of "authToken";
+// the logout (like the signalling request) must send it back under that name.
+func TestLoginCookieNames(t *testing.T) {
+	for _, name := range []string{"authToken", "__Secure-authToken"} {
+		var gotLogout string
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/auth/login-local":
+				http.SetCookie(w, &http.Cookie{Name: name, Value: "tok", Path: "/", HttpOnly: true, Secure: true})
+				w.Write([]byte(`{"message":"Login successful"}`))
+			case "/auth/logout":
+				if ck, err := r.Cookie(name); err == nil {
+					gotLogout = ck.Value
+				}
+			}
+		}))
+		c, _ := New(srv.URL, "pw", false)
+		ck, err := c.login(context.Background())
+		if err != nil || ck == nil || ck.Name != name || ck.Value != "tok" {
+			t.Fatalf("%s: cookie=%v err=%v", name, ck, err)
+		}
+		c.logout(ck)
+		if gotLogout != "tok" {
+			t.Fatalf("%s: logout did not send the cookie back", name)
+		}
+		srv.Close()
+	}
+}
+
+func TestLoginWithoutCookie(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "other", Value: "x"})
+	}))
+	defer srv.Close()
+	c, _ := New(srv.URL, "pw", false)
+	if _, err := c.login(context.Background()); err == nil || !strings.Contains(err.Error(), "no session cookie") {
+		t.Fatalf("want 'no session cookie', got %v", err)
+	}
+}
